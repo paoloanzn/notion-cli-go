@@ -21,17 +21,29 @@ var deleteCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		order, err := strconv.Atoi(args[0])
 		if err != nil {
-			fmt.Printf("Could not convert %q to an integer: %v", args[0], err)
+			msg := fmt.Sprintf("Could not convert %q to an integer: %v", args[0], err)
+			if JSONOutput {
+				utils.OutputError(msg)
+			}
+			utils.PrintError(msg, nil)
 			os.Exit(1)
 		}
 		notionAPIKey, pageID := utils.SetAPIConfig()
 		result := utils.DeleteToDoBlock(notionAPIKey, pageID, order)
 		if result != nil {
-			fmt.Printf("Error removing task %d : %v\n", order, result)
+			msg := fmt.Sprintf("Error removing task %d: %v", order, result)
+			if JSONOutput {
+				utils.OutputError(msg)
+			}
+			utils.PrintError(msg, nil)
 			os.Exit(1)
 		}
-		fmt.Printf("Task %d removed.\n", order)
 
+		if JSONOutput {
+			utils.OutputSuccess(map[string]int{"order": order}, fmt.Sprintf("Task %d removed.", order))
+			return
+		}
+		fmt.Printf("Task %d removed.\n", order)
 	},
 }
 

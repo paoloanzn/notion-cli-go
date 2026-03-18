@@ -6,6 +6,7 @@ package cmd
 
 import (
 	"fmt"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -43,10 +44,27 @@ var blocksListCmd = &cobra.Command{
 	Long:  `List all blocks on the Notion page with their type and content.`,
 	Run: func(cmd *cobra.Command, args []string) {
 		notionAPIKey, pageID := utils.SetAPIConfig()
+
+		if JSONOutput {
+			blocks, typeCounts, err := utils.GetAllBlocksStructured(notionAPIKey, pageID, blockType)
+			if err != nil {
+				utils.OutputError(fmt.Sprintf("Error listing blocks: %v", err))
+			}
+			if blocks == nil {
+				blocks = []utils.BlockData{}
+			}
+			utils.OutputSuccess(utils.BlockListData{
+				Blocks:     blocks,
+				Total:      len(blocks),
+				TypeCounts: typeCounts,
+			}, "")
+			return
+		}
+
 		localTimezone, err := utils.GetLocalTimeZone()
 		if err != nil {
-			color.Red("Error getting timezone: %v", err)
-			return
+			utils.PrintError("Error getting timezone", err)
+			os.Exit(1)
 		}
 
 		formatted, typeCounts, err := utils.FormatAllBlocks(
@@ -56,8 +74,8 @@ var blocksListCmd = &cobra.Command{
 			blockType,
 		)
 		if err != nil {
-			color.Red("Error: %v", err)
-			return
+			utils.PrintError("Error listing blocks", err)
+			os.Exit(1)
 		}
 
 		if len(formatted) == 0 {
@@ -113,16 +131,32 @@ Examples:
 		}
 
 		if !utils.IsValidBlockType(blockType) {
-			color.Red("Error: unsupported block type '%s'", blockType)
-			color.Yellow("Supported types: %s", strings.Join(utils.GetSupportedBlockTypeNames(), ", "))
-			return
+			msg := fmt.Sprintf("Unsupported block type '%s'. Supported types: %s",
+				blockType, strings.Join(utils.GetSupportedBlockTypeNames(), ", "))
+			if JSONOutput {
+				utils.OutputError(msg)
+			}
+			utils.PrintError(msg, nil)
+			os.Exit(1)
 		}
 
 		notionAPIKey, pageID := utils.SetAPIConfig()
 
 		err := utils.AddBlock(notionAPIKey, pageID, blockType, text)
 		if err != nil {
-			color.Red("Error adding block: %v", err)
+			msg := fmt.Sprintf("Error adding block: %v", err)
+			if JSONOutput {
+				utils.OutputError(msg)
+			}
+			utils.PrintError(msg, nil)
+			os.Exit(1)
+		}
+
+		if JSONOutput {
+			utils.OutputSuccess(map[string]string{
+				"type": blockType,
+				"text": text,
+			}, fmt.Sprintf("Block of type '%s' added.", blockType))
 			return
 		}
 
@@ -148,15 +182,28 @@ Example:
 	Run: func(cmd *cobra.Command, args []string) {
 		order, err := strconv.Atoi(args[0])
 		if err != nil {
-			color.Red("Error: '%s' is not a valid number", args[0])
-			return
+			msg := fmt.Sprintf("'%s' is not a valid number", args[0])
+			if JSONOutput {
+				utils.OutputError(msg)
+			}
+			utils.PrintError(msg, nil)
+			os.Exit(1)
 		}
 
 		notionAPIKey, pageID := utils.SetAPIConfig()
 
 		err = utils.DeleteBlock(notionAPIKey, pageID, order)
 		if err != nil {
-			color.Red("Error deleting block: %v", err)
+			msg := fmt.Sprintf("Error deleting block: %v", err)
+			if JSONOutput {
+				utils.OutputError(msg)
+			}
+			utils.PrintError(msg, nil)
+			os.Exit(1)
+		}
+
+		if JSONOutput {
+			utils.OutputSuccess(map[string]int{"order": order}, fmt.Sprintf("Block %d deleted.", order))
 			return
 		}
 

@@ -16,19 +16,32 @@ import (
 var uncheckCmd = &cobra.Command{
 	Use:   "uncheck <item order>",
 	Short: "Mark a task as incomplete",
-	Long:  `Mark a ToDo task as incomplete, e.g., check 1 (marks the first ToDo in the list incomplete)`,
+	Long:  `Mark a ToDo task as incomplete, e.g., uncheck 1 (marks the first ToDo in the list incomplete)`,
 	Args:  cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		order, err := strconv.Atoi(args[0])
 		if err != nil {
-			fmt.Printf("Could not convert %q to an integer: %v", args[0], err)
+			msg := fmt.Sprintf("Could not convert %q to an integer: %v", args[0], err)
+			if JSONOutput {
+				utils.OutputError(msg)
+			}
+			utils.PrintError(msg, nil)
 			os.Exit(1)
 		}
 		notionAPIKey, pageID := utils.SetAPIConfig()
 		result := utils.MarkToDoBlockUnChecked(notionAPIKey, pageID, order)
 		if result != nil {
-			fmt.Printf("Error marking task %d as incomplete: %v\n", order, result)
+			msg := fmt.Sprintf("Error marking task %d as incomplete: %v", order, result)
+			if JSONOutput {
+				utils.OutputError(msg)
+			}
+			utils.PrintError(msg, nil)
 			os.Exit(1)
+		}
+
+		if JSONOutput {
+			utils.OutputSuccess(map[string]int{"order": order}, fmt.Sprintf("Task %d marked incomplete.", order))
+			return
 		}
 		fmt.Printf("Task %d marked incomplete.\n", order)
 	},

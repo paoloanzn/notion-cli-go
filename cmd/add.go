@@ -18,15 +18,22 @@ var addCmd = &cobra.Command{
 		notionAPIKey, pageID := utils.SetAPIConfig()
 		result := utils.AddNewToDoItem(notionAPIKey, pageID, text)
 		if result != nil {
-			fmt.Printf("Error adding new task: %s\n", result)
+			if JSONOutput {
+				utils.OutputError(fmt.Sprintf("Error adding new task: %v", result))
+			}
+			utils.PrintError("Error adding new task", result)
 			os.Exit(1)
 		}
-		fmt.Printf("Task %s added.\n", text)
 
+		if JSONOutput {
+			utils.OutputSuccess(map[string]string{"text": text}, "Task added.")
+			return
+		}
+		fmt.Printf("Task %s added.\n", text)
 	},
 }
 
 func init() {
 	rootCmd.AddCommand(addCmd)
-	checkCmd.Flags().String("text", "", "Text for the new task")
+	addCmd.Flags().String("text", "", "Text for the new task")
 }

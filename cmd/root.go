@@ -12,12 +12,15 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// JSONOutput is the global flag for JSON output mode.
+var JSONOutput bool
+
 // rootCmd represents the base command when called without any subcommands
 var rootCmd = &cobra.Command{
 	Use:   "notioncli",
 	Short: "Notioncli provides a CLI interface to track your tasks in a Notion page",
 	Long: `Notioncli is a tool that utilizes the official Notion API to enable the integration of to-do lists from Notion pages into your command line interface.
-	
+
 		This version supports the following options:
 		  list (to list tasks)
 		  add <task> (create a new task)
@@ -30,8 +33,11 @@ var rootCmd = &cobra.Command{
 // Execute adds all child commands to the root command and sets flags appropriately.
 // This is called by main.main(). It only needs to happen once to the rootCmd.
 func Execute() {
-	boldBlue := color.New(color.Bold, color.FgBlue).SprintFunc()
-	fmt.Println(boldBlue("----=[ NotionCLI ]=----"))
+	// Suppress banner in JSON mode (check raw args before cobra parses them)
+	if !hasJSONFlag() {
+		boldBlue := color.New(color.Bold, color.FgBlue).SprintFunc()
+		fmt.Println(boldBlue("----=[ NotionCLI ]=----"))
+	}
 	err := rootCmd.Execute()
 	if err != nil {
 		os.Exit(1)
@@ -39,5 +45,15 @@ func Execute() {
 }
 
 func init() {
+	rootCmd.PersistentFlags().BoolVar(&JSONOutput, "json", false, "Output results in JSON format (for programmatic/agent use)")
+}
 
+// hasJSONFlag checks raw os.Args for --json before cobra parses them.
+func hasJSONFlag() bool {
+	for _, arg := range os.Args[1:] {
+		if arg == "--json" {
+			return true
+		}
+	}
+	return false
 }

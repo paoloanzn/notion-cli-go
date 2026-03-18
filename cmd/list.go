@@ -19,16 +19,32 @@ var listCmd = &cobra.Command{
 	Long:  `List all tasks in the Notion page`,
 	Run: func(cmd *cobra.Command, args []string) {
 		notionAPIKey, pageID := utils.SetAPIConfig()
+
+		if JSONOutput {
+			blocks, err := utils.GetToDoBlocksStructured(notionAPIKey, pageID)
+			if err != nil {
+				utils.OutputError(fmt.Sprintf("Error getting blocks: %v", err))
+			}
+			if blocks == nil {
+				blocks = []utils.ToDoBlockData{}
+			}
+			utils.OutputSuccess(utils.BlockListData{
+				Blocks: blocks,
+				Total:  len(blocks),
+			}, "")
+			return
+		}
+
 		localTimezone, err := utils.GetLocalTimeZone()
-		brightWhite := color.New(color.FgHiWhite).SprintFunc()
 		if err != nil {
-			fmt.Println("Error getting the local time zone: ", err)
+			utils.PrintError("Error getting the local time zone", err)
 			os.Exit(1)
 		}
+
+		brightWhite := color.New(color.FgHiWhite).SprintFunc()
 		blocks, err := utils.GetToDoBlocks(notionAPIKey, pageID, localTimezone)
 		if err != nil {
-			fmt.Println("Error getting blocks from the pageID: ", err)
-
+			utils.PrintError("Error getting blocks from the pageID", err)
 			os.Exit(1)
 		}
 		for _, block := range blocks {

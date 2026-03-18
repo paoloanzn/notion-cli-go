@@ -531,6 +531,58 @@ func FormatAllBlocks(notionAPIKey, pageID string, localTimezone *time.Location, 
 	return formatted, typeCounts, nil
 }
 
+// GetToDoBlocksStructured returns structured to-do block data for JSON output.
+func GetToDoBlocksStructured(notionAPIKey, blockID string) ([]ToDoBlockData, error) {
+	blocks, err := GetBlocks(notionAPIKey, blockID)
+	if err != nil {
+		return nil, err
+	}
+	var result []ToDoBlockData
+	for _, block := range blocks {
+		if block.ToDo != nil && len(block.ToDo.RichText) > 0 {
+			result = append(result, ToDoBlockData{
+				ID:             block.ID,
+				Index:          len(result) + 1,
+				Content:        block.ToDo.RichText[0].PlainText,
+				Checked:        block.ToDo.Checked,
+				LastEditedTime: block.LastEditedTime,
+			})
+		}
+	}
+	return result, nil
+}
+
+// GetAllBlocksStructured returns structured block data for JSON output.
+func GetAllBlocksStructured(notionAPIKey, pageID string, filterType string) ([]BlockData, map[string]int, error) {
+	blocks, err := GetAllBlocks(notionAPIKey, pageID, filterType)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	var result []BlockData
+	typeCounts := make(map[string]int)
+
+	for _, block := range blocks {
+		bd := BlockData{
+			ID:             block.ID,
+			Index:          len(result) + 1,
+			Type:           block.Type,
+			Content:        GetBlockContent(block),
+			HasChildren:    block.HasChildren,
+			CreatedTime:    block.CreatedTime,
+			LastEditedTime: block.LastEditedTime,
+		}
+		if block.Type == "to_do" && block.ToDo != nil {
+			checked := block.ToDo.Checked
+			bd.Checked = &checked
+		}
+		result = append(result, bd)
+		typeCounts[block.Type]++
+	}
+
+	return result, typeCounts, nil
+}
+
 // AddBlock adds a new block of any supported type
 func AddBlock(notionAPIKey, pageID, blockType, text string) error {
 	if !IsValidBlockType(blockType) {
